@@ -14,7 +14,7 @@ import java.util.Base64;
 class LocalSetup {
 
     public static void main(String[] args) throws Exception {
-        if (!Files.exists(Path.of("compose.yaml"))) {
+        if (!Files.exists(Path.of("hris-app"))) {
             System.err.println("Run this from the project root: java dev/LocalSetup.java");
             System.exit(1);
         }
