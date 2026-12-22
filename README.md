@@ -9,7 +9,7 @@ A modular monolith (Java 27, Spring Boot 4.2, PostgreSQL). The first module is I
 | `identity-application` | Use cases, plain Java |
 | `identity-infrastructure` | Database, JWT, password hashing, e-mail |
 | `identity-api` | REST endpoints under `/api/v1` and access control |
-| `hris-app` | The runnable application |
+| `hris-server` | The runnable application |
 
 ## Run it locally
 
@@ -22,7 +22,7 @@ You need JDK 27, PostgreSQL 18 on port 5432 and Mailpit on its default ports (SM
 
    ```
    ./mvnw package -DskipTests
-   java -jar hris-app/target/hris-app-0.1.0-SNAPSHOT.jar --spring.profiles.active=local
+   java -jar hris-server/target/hris-server-0.1.0-SNAPSHOT.jar --spring.profiles.active=local
    ```
 
 The API is at http://localhost:8080/api/v1 and all e-mails arrive at http://localhost:8025.
