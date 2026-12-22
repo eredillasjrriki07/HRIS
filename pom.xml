@@ -23,7 +23,7 @@
         <module>identity-domain</module>
         <module>identity-application</module>
         <module>identity-infrastructure</module>
-<!--        <module>identity-api</module>-->
+        <module>identity-api</module>
 <!--        <module>hris-app</module>-->
     </modules>
 

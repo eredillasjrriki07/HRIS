@@ -38,8 +38,8 @@ public final class ApplicationErrors {
                 Map.of("unknownPermissions", new TreeSet<>(codes)));
     }
 
-    public static DomainException invalidPage(int maxSize) {
+    public static DomainException invalidPage(int maxPage, int maxSize) {
         return new DomainException("identity.invalid_page",
-                "Page must be 0 or more and size must be between 1 and " + maxSize + ".", DomainErrorKind.VALIDATION);
+                "Page must be between 0 and " + maxPage + " and size between 1 and " + maxSize + ".", DomainErrorKind.VALIDATION);
     }
 }
