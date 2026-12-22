@@ -8,9 +8,13 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Repository
 @Transactional(propagation = Propagation.MANDATORY)
@@ -39,6 +43,17 @@ class JpaOneTimeTokenRepository implements OneTimeTokenRepository {
                         where t.userId = :userId and t.purpose = :purpose and t.usedAt is null""", OneTimeTokenEntity.class)
                 .setParameter("userId", userId).setParameter("purpose", purpose)
                 .getResultStream().map(OneTimeTokenEntity::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Instant> findInvitationExpiries(Collection<UUID> userIds) {
+        return em.createQuery("""
+                        select t.userId, max(t.expiresAt) from OneTimeTokenEntity t
+                        where t.userId in :userIds and t.purpose = :purpose and t.usedAt is null
+                        group by t.userId""", Object[].class)
+                .setParameter("userIds", userIds).setParameter("purpose", OneTimeTokenPurpose.INVITATION)
+                .getResultStream().collect(Collectors.toMap(row -> (UUID) row[0], row -> (Instant) row[1]));
     }
 
     @Override

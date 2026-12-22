@@ -39,6 +39,10 @@ class AdministrationApiTest extends ApiTest {
 
         MvcResult found = expect(200, call(HttpMethod.GET, "/users?search=" + email + "&sort=createdAt,desc", admin, null));
         assertEquals(1, (int) json(found, "$.totalItems"));
+        assertEquals(List.of("Auditor"), json(found, "$.items[0].roles"));
+        found = expect(200, call(HttpMethod.GET, "/users?lockedOut=true&search=" + email, admin, null));
+        assertEquals(0, (int) json(found, "$.totalItems"));
+        assertTrue((int) json(expect(200, call(HttpMethod.GET, "/users/status-counts", admin, null)), "$.active") >= 1);
         expectProblem(409, "identity.email_taken", call(HttpMethod.POST, "/users", admin,
                 "{\"email\": \"" + email.toUpperCase() + "\", \"displayName\": \"Twin\"}"));
     }
@@ -93,6 +97,9 @@ class AdministrationApiTest extends ApiTest {
         assertEquals("identity.audit.view", json(log, "$.items[1].details.requiredPermission"));
         assertEquals((String) json(denied, "$.traceId"), json(log, "$.items[1].request.correlationId"));
         assertEquals(email, json(log, "$.items[1].actorEmail"));
+        assertEquals("Some One", json(log, "$.items[1].actorName"));
+        MvcResult byEmail = expect(200, call(HttpMethod.GET, "/audit-logs?action=AccessDenied&search=" + email, admin, null));
+        assertEquals(2, (int) json(byEmail, "$.totalItems"));
     }
 
     @Test

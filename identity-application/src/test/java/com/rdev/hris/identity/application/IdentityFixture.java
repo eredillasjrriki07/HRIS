@@ -74,7 +74,10 @@ class IdentityFixture {
         public List<User> findAllById(Collection<UUID> ids) {
             return userRows.values().stream().filter(u -> ids.contains(u.id())).toList();
         }
-        public Page<User> search(UserSearch s) { throw new UnsupportedOperationException(); }
+        public Page<User> search(UserSearch s, Instant now) { throw new UnsupportedOperationException(); }
+        public Map<UserStatus, Long> countByStatus() {
+            return userRows.values().stream().collect(Collectors.groupingBy(User::status, Collectors.counting()));
+        }
         public boolean existsAny() { return !userRows.isEmpty(); }
         public long countActiveWithRole(UUID roleId) {
             return userRows.values().stream().filter(u -> u.status() == UserStatus.ACTIVE && u.hasRole(roleId)).count();
@@ -96,6 +99,10 @@ class IdentityFixture {
         }
         public List<Role> findAll() { return List.copyOf(roleRows.values()); }
         public boolean isAssigned(UUID id) { return userRows.values().stream().anyMatch(u -> u.hasRole(id)); }
+        public Map<UUID, Long> countUsers() {
+            return userRows.values().stream().flatMap(u -> u.roleAssignments().stream())
+                    .collect(Collectors.groupingBy(a -> a.roleId(), Collectors.counting()));
+        }
         public void save(Role r) { roleRows.put(r.id(), r); }
         public void delete(Role r) { roleRows.remove(r.id()); }
     };
@@ -121,6 +128,10 @@ class IdentityFixture {
         public List<OneTimeToken> findUnused(UUID id, OneTimeTokenPurpose p) {
             return tokenRows.values().stream()
                     .filter(t -> t.userId().equals(id) && t.purpose() == p && t.usedAt() == null).toList();
+        }
+        public Map<UUID, Instant> findInvitationExpiries(Collection<UUID> ids) {
+            return ids.stream().flatMap(id -> findUnused(id, OneTimeTokenPurpose.INVITATION).stream())
+                    .collect(Collectors.toMap(OneTimeToken::userId, OneTimeToken::expiresAt));
         }
         public void save(OneTimeToken t) { tokenRows.put(t.id(), t); }
     };
@@ -182,7 +193,7 @@ class IdentityFixture {
     final RequestContextProvider request = () -> new RequestContext("10.0.0.1", "JUnit", "trace-1");
     final IdentitySettings settings = IdentitySettings.DEFAULT;
     final PasswordPolicy passwordPolicy = new PasswordPolicy("password1234"::equals);
-    final AuditService auditService = new AuditService(auditLog, users, actor, request, uow, clock);
+    final AuditService auditService = new AuditService(auditLog, users, roles, actor, request, uow, clock);
     final DomainEventPublisher publisher = new DomainEventPublisher((events, _) -> outbox.addAll(events), auditService,
             new CacheInvalidator(permissions, revocations), uow);
     final EffectivePermissionService effective = new EffectivePermissionService(users, roles, catalog, permissions);
@@ -197,7 +208,7 @@ class IdentityFixture {
             passwordPolicy, publisher, actor, uow, clock);
     final UserAdministrationService administration = new UserAdministrationService(users, roles, grantGuard,
             new SuperAdminGuard(roles, users), sessionService, tokens, publisher, actor, uow, clock);
-    final UserQueryService queries = new UserQueryService(users, roles, effective, actor, clock);
+    final UserQueryService queries = new UserQueryService(users, roles, tokenRepository, effective, actor, clock);
     final RoleService roleService = new RoleService(roles, grantGuard, publisher, actor, uow, clock);
     final IdentityBootstrap bootstrap = new IdentityBootstrap(new PermissionCatalogService(catalog), catalog, roles,
             users, sessions, hasher, passwordPolicy, revocations, permissions, publisher, uow, clock, settings);

@@ -14,6 +14,7 @@ import com.rdev.hris.identity.domain.role.Role;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -39,11 +40,12 @@ public final class RoleService {
     }
 
     public List<RoleView> list() {
-        return roles.findAll().stream().map(RoleService::toView).toList();
+        Map<UUID, Long> userCounts = roles.countUsers();
+        return roles.findAll().stream().map(role -> toView(role, userCounts)).toList();
     }
 
     public RoleView get(UUID roleId) {
-        return toView(load(roleId));
+        return toView(load(roleId), roles.countUsers());
     }
 
     public UUID create(String name, String description, Collection<String> permissionCodes) {
@@ -116,9 +118,9 @@ public final class RoleService {
         return codes.stream().map(PermissionCode::of).collect(Collectors.toSet());
     }
 
-    private static RoleView toView(Role role) {
+    private static RoleView toView(Role role, Map<UUID, Long> userCounts) {
         return new RoleView(role.id(), role.name(), role.description(), role.isSystem(),
                 role.permissionCodes().stream().map(PermissionCode::value).sorted().toList(),
-                role.createdAt(), role.updatedAt(), role.version());
+                userCounts.getOrDefault(role.id(), 0L), role.createdAt(), role.updatedAt(), role.version());
     }
 }

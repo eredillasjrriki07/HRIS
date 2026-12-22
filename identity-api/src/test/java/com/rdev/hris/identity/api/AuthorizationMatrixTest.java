@@ -38,6 +38,7 @@ class AuthorizationMatrixTest extends ApiTest {
             Map.entry("GET /me/sessions", SIGNED_IN),
             Map.entry("DELETE /me/sessions/{id}", SIGNED_IN),
             Map.entry("GET /users", "identity.users.view"),
+            Map.entry("GET /users/status-counts", "identity.users.view"),
             Map.entry("GET /users/{id}", "identity.users.view"),
             Map.entry("POST /users", "identity.users.invite"),
             Map.entry("POST /users/{id}/resend-invitation", "identity.users.invite"),

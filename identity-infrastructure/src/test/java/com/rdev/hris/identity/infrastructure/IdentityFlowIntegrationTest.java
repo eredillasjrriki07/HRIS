@@ -1,6 +1,6 @@
 package com.rdev.hris.identity.infrastructure;
 
-import com.rdev.hris.identity.application.audit.AuditEntry;
+import com.rdev.hris.identity.application.audit.AuditEntryView;
 import com.rdev.hris.identity.application.audit.AuditOutcome;
 import com.rdev.hris.identity.application.audit.AuditSearch;
 import com.rdev.hris.identity.application.audit.AuditService;
@@ -17,6 +17,7 @@ import com.rdev.hris.identity.application.user.UserAdministrationService;
 import com.rdev.hris.identity.application.user.UserQueryService;
 import com.rdev.hris.identity.application.user.UserSearch;
 import com.rdev.hris.identity.application.user.UserSortField;
+import com.rdev.hris.identity.application.user.UserStatusCounts;
 import com.rdev.hris.identity.application.user.UserSummaryView;
 import com.rdev.hris.identity.contracts.event.UserActivatedEvent;
 import com.rdev.hris.identity.domain.role.IdentityPermissions;
@@ -167,7 +168,7 @@ class IdentityFlowIntegrationTest extends IntegrationTest {
     }
 
     private Page<UserSummaryView> search(String text, UserStatus status, UUID role, UserSortField sort, int page, int size) {
-        return queries.search(new UserSearch(text, status, role, sort, false, new PageRequest(page, size)));
+        return queries.search(new UserSearch(text, status, role, false, sort, false, new PageRequest(page, size)));
     }
 
     @Test
@@ -177,17 +178,76 @@ class IdentityFlowIntegrationTest extends IntegrationTest {
         roleService.update(roleId, "Audited " + UUID.randomUUID(), "now described", 0);
         audit.recordAccessDenied("GET /api/v1/roles", java.util.Map.of("required", "identity.roles.view"));
 
-        Page<AuditEntry> found = audit.search(new AuditSearch(adminId, roleId, null, AuditOutcome.SUCCESS, null, null,
+        Page<AuditEntryView> found = audit.search(new AuditSearch(adminId, roleId, null, AuditOutcome.SUCCESS, null, null, null,
                 new PageRequest(0, 10)));
-        assertEquals(List.of("RoleUpdated", "RoleCreated"), found.items().stream().map(AuditEntry::action).toList());
-        AuditEntry update = found.items().getFirst();
+        assertEquals(List.of("RoleUpdated", "RoleCreated"), found.items().stream().map(AuditEntryView::action).toList());
+        AuditEntryView update = found.items().getFirst();
         assertEquals("admin@hris.test", update.actorEmail());
         assertTrue(update.before().containsKey("description"));
         assertNull(update.before().get("description"));
         assertEquals("now described", update.after().get("description"));
         assertEquals("trace-1", update.request().correlationId());
-        assertTrue(audit.search(new AuditSearch(null, null, "AccessDenied", AuditOutcome.DENIED, null, null,
+        assertTrue(audit.search(new AuditSearch(null, null, "AccessDenied", AuditOutcome.DENIED, null, null, null,
                 new PageRequest(0, 10))).totalItems() >= 1);
+    }
+
+    @Test
+    void listsShowRolesInvitationsLockoutsAndCounts() {
+        String marker = UUID.randomUUID().toString().substring(0, 8);
+        String active = "active-" + marker + "@hris.test";
+        activeUser(active, SystemRoles.AUDITOR);
+        actor.signIn(adminId, null);
+        UUID auditor = roles.findByName(SystemRoles.AUDITOR).orElseThrow().id();
+        long before = roleService.get(auditor).userCount();
+        UserStatusCounts countsBefore = queries.countByStatus();
+        String invited = "invited-" + marker + "@hris.test";
+        UUID invitedId = invitations.invite(invited, "Invited", Set.of(auditor));
+        assertNull(queries.get(invitedId).invitationExpiresAt(), "no link has been sent yet");
+        deliveredToken(invited);
+        assertEquals(before + 1, roleService.get(auditor).userCount());
+        assertEquals(countsBefore.invited() + 1, queries.countByStatus().invited());
+        assertEquals(countsBefore.total() + 1, queries.countByStatus().total());
+        for (int i = 0; i < 5; i++) {
+            assertFails("auth.invalid_credentials", () -> authentication.login(active, "not-the-passphrase"));
+        }
+
+        List<UserSummaryView> all = search(marker, null, null, UserSortField.EMAIL, 0, 10).items();
+        assertEquals(List.of(List.of("Auditor"), List.of("Auditor")), all.stream().map(UserSummaryView::roles).toList());
+        assertNotNull(all.getFirst().lockedUntil());
+        assertNull(all.getFirst().invitationExpiresAt());
+        assertNull(all.getLast().lockedUntil());
+        assertEquals(queries.get(invitedId).invitationExpiresAt(), all.getLast().invitationExpiresAt());
+        assertNotNull(all.getLast().invitationExpiresAt());
+        assertEquals(List.of(active), queries.search(new UserSearch(marker, null, null, true, UserSortField.EMAIL, false,
+                new PageRequest(0, 10))).items().stream().map(UserSummaryView::email).toList());
+    }
+
+    @Test
+    void auditShowsNamesAndIsSearchableByThem() {
+        String marker = UUID.randomUUID().toString().substring(0, 8);
+        String email = "who-" + marker + "@hris.test";
+        UUID id = activeUser(email);
+        signIn(email, PASSWORD);
+        sessions.logout();
+        actor.signIn(adminId, null);
+        administration.updateDisplayName(id, "Zoë " + marker, queries.get(id).version());
+        UUID roleId = roleService.create("Team_" + marker, null, Set.of());
+
+        List<AuditEntryView> found = auditAbout("ZOË " + marker);
+        AuditEntryView renamed = found.stream().filter(e -> e.action().equals("UserProfileUpdated")).findFirst().orElseThrow();
+        assertEquals("Zoë " + marker, renamed.subjectName());
+        assertEquals(email, renamed.subjectEmail());
+        assertEquals(users.findById(adminId).orElseThrow().displayName(), renamed.actorName());
+        AuditEntryView session = found.stream().filter(e -> e.action().equals("SessionRevoked")).findFirst().orElseThrow();
+        assertEquals("Zoë " + marker, session.subjectName());
+        assertEquals("Team_" + marker, auditAbout("team_" + marker).getFirst().subjectName());
+        assertTrue(auditAbout("team%" + marker).isEmpty());
+        roleService.delete(roleId);
+        assertTrue(auditAbout("team_" + marker).isEmpty());
+    }
+
+    private List<AuditEntryView> auditAbout(String text) {
+        return audit.search(new AuditSearch(null, null, null, null, null, null, text, new PageRequest(0, 50))).items();
     }
 
     @Test

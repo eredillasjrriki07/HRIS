@@ -4,6 +4,7 @@ import com.rdev.hris.identity.domain.role.Role;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +23,9 @@ public interface RoleRepository {
     List<Role> findAll();
 
     boolean isAssigned(UUID roleId);
+
+    /** Users per role, whatever their status. Roles without users may be missing. */
+    Map<UUID, Long> countUsers();
 
     /** Must report a duplicate name as IdentityErrors.roleNameTaken() and a stale version as a concurrency conflict. */
     void save(Role role);

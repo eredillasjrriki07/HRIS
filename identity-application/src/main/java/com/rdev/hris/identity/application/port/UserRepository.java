@@ -4,9 +4,12 @@ import com.rdev.hris.identity.application.shared.Page;
 import com.rdev.hris.identity.application.user.UserSearch;
 import com.rdev.hris.identity.domain.user.Email;
 import com.rdev.hris.identity.domain.user.User;
+import com.rdev.hris.identity.domain.user.UserStatus;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -24,7 +27,11 @@ public interface UserRepository {
 
     List<User> findAllById(Collection<UUID> ids);
 
-    Page<User> search(UserSearch search);
+    /** @param now decides who is locked out */
+    Page<User> search(UserSearch search, Instant now);
+
+    /** Statuses without users may be missing. */
+    Map<UserStatus, Long> countByStatus();
 
     boolean existsAny();
 

@@ -13,15 +13,16 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Repository
 @Transactional(readOnly = true)
@@ -59,12 +60,12 @@ class JpaUserRepository implements UserRepository {
     }
 
     @Override
-    public Page<User> search(UserSearch search) {
+    public Page<User> search(UserSearch search, Instant now) {
         StringBuilder where = new StringBuilder(" from UserEntity u where 1 = 1");
         Map<String, Object> parameters = new HashMap<>();
         if (search.text() != null && !search.text().isBlank()) {
             where.append(" and (u.email like :text escape '!' or lower(u.displayName) like :text escape '!')");
-            parameters.put("text", "%" + escapeLike(search.text().trim().toLowerCase(Locale.ROOT)) + "%");
+            parameters.put("text", Text.containsPattern(search.text()));
         }
         if (search.status() != null) {
             where.append(" and u.status = :status");
@@ -73,6 +74,10 @@ class JpaUserRepository implements UserRepository {
         if (search.roleId() != null) {
             where.append(" and exists (select 1 from RoleAssignmentEntity a where a.user = u and a.roleId = :roleId)");
             parameters.put("roleId", search.roleId());
+        }
+        if (search.lockedOutOnly()) {
+            where.append(" and u.lockedUntil > :now");
+            parameters.put("now", now);
         }
         String sortField = switch (search.sort()) {
             case EMAIL -> "u.email";
@@ -93,6 +98,12 @@ class JpaUserRepository implements UserRepository {
                 .setMaxResults(size)
                 .getResultStream().map(UserEntity::toDomain).toList();
         return new Page<>(users, search.page().page(), size, total.getSingleResult());
+    }
+
+    @Override
+    public Map<UserStatus, Long> countByStatus() {
+        return em.createQuery("select u.status, count(u) from UserEntity u group by u.status", Object[].class)
+                .getResultStream().collect(Collectors.toMap(row -> (UserStatus) row[0], row -> (Long) row[1]));
     }
 
     @Override
@@ -132,9 +143,5 @@ class JpaUserRepository implements UserRepository {
             entity.copyFrom(user);
         }
         em.flush();
-    }
-
-    private static String escapeLike(String text) {
-        return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 }

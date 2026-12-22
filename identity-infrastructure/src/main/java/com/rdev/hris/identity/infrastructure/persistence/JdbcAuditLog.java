@@ -27,6 +27,15 @@ import java.util.UUID;
 @Repository
 class JdbcAuditLog implements AuditLog {
 
+    /** Matches the actor, the subject, or the user of a session by today's names and emails. */
+    private static final String ABOUT_PERSON_OR_ROLE = """
+            (actor_email like :text escape '!'
+             or exists (select 1 from identity.identity_user u
+                        where (u.email like :text escape '!' or lower(u.display_name) like :text escape '!')
+                          and (u.id in (actor_id, subject_id) or u.id::text = details ->> 'userId'))
+             or exists (select 1 from identity.identity_role r
+                        where r.id = subject_id and lower(r.name) like :text escape '!'))""";
+
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
@@ -75,6 +84,8 @@ class JdbcAuditLog implements AuditLog {
         filter(where, parameters, "occurred_at >= :from", "from", search.from() == null ? null : utc(search.from()));
         filter(where, parameters, "occurred_at < :to", "to", search.to() == null ? null : utc(search.to()));
 
+        filter(where, parameters, ABOUT_PERSON_OR_ROLE, "text",
+                search.text() == null || search.text().isBlank() ? null : Text.containsPattern(search.text()));
         long total = jdbc.sql("select count(*)" + where).params(parameters).query(Long.class).single();
         int page = search.page().page();
         int size = search.page().size();
