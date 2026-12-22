@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -19,16 +19,16 @@
     <description>HRIS Foundation - Identity and Access (modular monolith)</description>
 
     <modules>
-<!--        <module>identity-contracts</module>-->
+        <module>identity-contracts</module>
         <module>identity-domain</module>
-<!--        <module>identity-application</module>-->
+        <module>identity-application</module>
 <!--        <module>identity-infrastructure</module>-->
 <!--        <module>identity-api</module>-->
 <!--        <module>hris-app</module>-->
     </modules>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>27</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Not managed by the Spring Boot BOM -->
