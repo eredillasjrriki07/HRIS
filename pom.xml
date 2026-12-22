@@ -24,7 +24,7 @@
         <module>identity-application</module>
         <module>identity-infrastructure</module>
         <module>identity-api</module>
-<!--        <module>hris-app</module>-->
+        <module>hris-app</module>
     </modules>
 
     <properties>
@@ -32,7 +32,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Not managed by the Spring Boot BOM -->
-        <archunit.version>1.4.1</archunit.version>
+        <archunit.version>1.5.1</archunit.version>
         <bouncycastle.version>1.80</bouncycastle.version>
     </properties>
 
