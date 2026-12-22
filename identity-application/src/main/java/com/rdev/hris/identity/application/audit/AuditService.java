@@ -2,42 +2,75 @@ package com.rdev.hris.identity.application.audit;
 
 import com.rdev.hris.identity.application.port.AuditLog;
 import com.rdev.hris.identity.application.port.RequestContextProvider;
+import com.rdev.hris.identity.application.port.RoleRepository;
 import com.rdev.hris.identity.application.port.UnitOfWork;
 import com.rdev.hris.identity.application.port.UserRepository;
 import com.rdev.hris.identity.application.shared.Page;
 import com.rdev.hris.identity.contracts.actor.ActorType;
 import com.rdev.hris.identity.contracts.actor.CurrentActor;
 import com.rdev.hris.identity.domain.event.IdentityEvents.*;
+import com.rdev.hris.identity.domain.role.Role;
 import com.rdev.hris.identity.domain.shared.DomainEvent;
 import com.rdev.hris.identity.domain.shared.UuidV7;
+import com.rdev.hris.identity.domain.user.User;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public final class AuditService {
 
     private final AuditLog auditLog;
     private final UserRepository users;
+    private final RoleRepository roles;
     private final CurrentActor actor;
     private final RequestContextProvider requestContext;
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
-    public AuditService(AuditLog auditLog, UserRepository users, CurrentActor actor,
+    public AuditService(AuditLog auditLog, UserRepository users, RoleRepository roles, CurrentActor actor,
                         RequestContextProvider requestContext, UnitOfWork unitOfWork, Clock clock) {
         this.auditLog = auditLog;
         this.users = users;
+        this.roles = roles;
         this.actor = actor;
         this.requestContext = requestContext;
         this.unitOfWork = unitOfWork;
         this.clock = clock;
     }
 
-    public Page<AuditEntry> search(AuditSearch search) {
-        return auditLog.search(search);
+    public Page<AuditEntryView> search(AuditSearch search) {
+        Page<AuditEntry> found = auditLog.search(search);
+        Set<UUID> ids = found.items().stream().flatMap(entry -> Stream.of(entry.actorId(), subjectOf(entry)))
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<UUID, User> people = ids.isEmpty() ? Map.of()
+                : users.findAllById(ids).stream().collect(Collectors.toMap(User::id, Function.identity()));
+        Map<UUID, String> roleNames = ids.isEmpty() ? Map.of()
+                : roles.findAllById(ids).stream().collect(Collectors.toMap(Role::id, Role::name));
+        return found.map(entry -> {
+            User who = entry.actorId() == null ? null : people.get(entry.actorId());
+            UUID subjectId = subjectOf(entry);
+            User subject = subjectId == null ? null : people.get(subjectId);
+            String subjectName = subject != null ? subject.displayName()
+                    : subjectId == null ? null : roleNames.get(subjectId);
+            return new AuditEntryView(entry.id(), entry.occurredAt(), entry.actorType(), entry.actorId(),
+                    entry.actorEmail(), who == null ? null : who.displayName(), entry.action(), entry.subjectType(),
+                    entry.subjectId(), subjectName, subject == null ? null : subject.email().value(), entry.outcome(),
+                    entry.request(), entry.before(), entry.after(), entry.details());
+        });
+    }
+
+    /** A session has no name of its own; what matters is whose it is. */
+    private static UUID subjectOf(AuditEntry entry) {
+        return "SESSION".equals(entry.subjectType()) && entry.details().get("userId") != null
+                ? UUID.fromString(entry.details().get("userId").toString()) : entry.subjectId();
     }
 
     /** Must be called inside the transaction that made the change, so neither can exist without the other. */

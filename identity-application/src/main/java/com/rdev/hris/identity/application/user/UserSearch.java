@@ -10,6 +10,5 @@ import java.util.UUID;
  *
  * @param text matches part of the email or display name
  */
-public record UserSearch(String text, UserStatus status, UUID roleId, UserSortField sort, boolean descending,
-                         PageRequest page) {
+public record UserSearch(String text, UserStatus status, UUID roleId, boolean lockedOutOnly, UserSortField sort, boolean descending, PageRequest page) {
 }

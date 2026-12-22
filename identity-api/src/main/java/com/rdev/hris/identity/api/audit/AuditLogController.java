@@ -1,6 +1,6 @@
 package com.rdev.hris.identity.api.audit;
 
-import com.rdev.hris.identity.application.audit.AuditEntry;
+import com.rdev.hris.identity.application.audit.AuditEntryView;
 import com.rdev.hris.identity.application.audit.AuditOutcome;
 import com.rdev.hris.identity.application.audit.AuditSearch;
 import com.rdev.hris.identity.application.audit.AuditService;
@@ -26,14 +26,16 @@ class AuditLogController {
     /** "from" is inclusive and "to" exclusive, e.g. 2027-01-31T00:00:00Z. */
     @GetMapping("/api/v1/audit-logs")
     @RequiresPermission("identity.audit.view")
-    Page<AuditEntry> search(@RequestParam(required = false) UUID actorId,
+    Page<AuditEntryView> list(@RequestParam(required = false) UUID actorId,
                             @RequestParam(required = false) UUID subjectId,
                             @RequestParam(required = false) String action,
                             @RequestParam(required = false) AuditOutcome outcome,
                             @RequestParam(required = false) Instant from,
                             @RequestParam(required = false) Instant to,
+                            @RequestParam(required = false) String search,
                             @RequestParam(defaultValue = "0") int page,
                             @RequestParam(defaultValue = "20") int size) {
-        return audit.search(new AuditSearch(actorId, subjectId, action, outcome, from, to, new PageRequest(page, size)));
+        return audit.search(new AuditSearch(actorId, subjectId, action, outcome, from, to, search,
+                new PageRequest(page, size)));
     }
 }

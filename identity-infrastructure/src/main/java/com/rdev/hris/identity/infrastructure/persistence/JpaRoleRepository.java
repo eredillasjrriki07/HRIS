@@ -10,8 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Repository
 @Transactional(readOnly = true)
@@ -58,6 +60,13 @@ class JpaRoleRepository implements RoleRepository {
     public boolean isAssigned(UUID roleId) {
         return !em.createQuery("select a.id from RoleAssignmentEntity a where a.roleId = :roleId", UUID.class)
                 .setParameter("roleId", roleId).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    @Override
+    public Map<UUID, Long> countUsers() {
+        return em.createQuery("select a.roleId, count(distinct a.user.id) from RoleAssignmentEntity a group by a.roleId",
+                        Object[].class)
+                .getResultStream().collect(Collectors.toMap(row -> (UUID) row[0], row -> (Long) row[1]));
     }
 
     @Override

@@ -13,6 +13,7 @@ import com.rdev.hris.identity.application.user.UserAdministrationService;
 import com.rdev.hris.identity.application.user.UserDetailView;
 import com.rdev.hris.identity.application.user.UserQueryService;
 import com.rdev.hris.identity.application.user.UserSearch;
+import com.rdev.hris.identity.application.user.UserStatusCounts;
 import com.rdev.hris.identity.application.user.UserSummaryView;
 import com.rdev.hris.identity.contracts.access.RequiresPermission;
 import com.rdev.hris.identity.domain.user.UserStatus;
@@ -57,12 +58,19 @@ class UserController {
     Page<UserSummaryView> list(@RequestParam(required = false) String search,
                                @RequestParam(required = false) UserStatus status,
                                @RequestParam(required = false) UUID roleId,
+                               @RequestParam(defaultValue = "false") boolean lockedOut,
                                @RequestParam(defaultValue = "displayName") String sort,
                                @RequestParam(defaultValue = "0") int page,
                                @RequestParam(defaultValue = "20") int size) {
         UserSort order = UserSort.parse(sort);
-        return queries.search(new UserSearch(search, status, roleId, order.field(), order.descending(),
+        return queries.search(new UserSearch(search, status, roleId, lockedOut, order.field(), order.descending(),
                 new PageRequest(page, size)));
+    }
+
+    @GetMapping("/status-counts")
+    @RequiresPermission("identity.users.view")
+    UserStatusCounts countByStatus() {
+        return queries.countByStatus();
     }
 
     @GetMapping("/{id}")
