@@ -34,6 +34,7 @@
         <!-- Not managed by the Spring Boot BOM -->
         <archunit.version>1.5.1</archunit.version>
         <bouncycastle.version>1.80</bouncycastle.version>
+        <springdoc.version>3.3.0</springdoc.version>
     </properties>
 
     <!-- Internal modules: child poms declare these without a version -->

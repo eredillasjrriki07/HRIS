@@ -13,26 +13,29 @@ A modular monolith (Java 27, Spring Boot 4.2, PostgreSQL). The first module is I
 
 ## Run it locally
 
-You need JDK 27 and Docker. Run these from the project root.
+You need JDK 27, PostgreSQL 18 on port 5432 and Mailpit on its default ports (SMTP 1025, web page 8025). Run these from the project root.
 
 1. Create local secrets (once): `java dev/LocalSetup.java`
-2. Start PostgreSQL and Mailpit: `docker compose up -d --wait`
-3. Start the application: choose **HRIS (local)** in IntelliJ, or
+2. Create the database (once): run the statements in `dev/create-database.sql` one at a time in pgAdmin, as `postgres`
+3. Start Mailpit
+4. Start the application: choose **HRIS (local)** in IntelliJ, or
 
    ```
    ./mvnw package -DskipTests
    java -jar hris-app/target/hris-app-0.1.0-SNAPSHOT.jar --spring.profiles.active=local
    ```
 
-The API is at http://localhost:8080/api/v1 and all e-mails arrive at http://localhost:8026.
+The API is at http://localhost:8080/api/v1 and all e-mails arrive at http://localhost:8025.
+Browse and try the API at http://localhost:8080/scalar (local profile only).
 Sign in as `admin@hris.localhost` with the password in `.local/secrets.properties`. You must change it before anything
 else works: call `/auth/change-password`, then `/auth/refresh`.
 
-To start again with an empty database: `docker compose down -v`
+To start again with an empty database, stop the application, drop the `hris` database in pgAdmin and run only the
+`create database` statement again.
 
 ## Build and test
 
-`./mvnw verify` (Docker must be running)
+`./mvnw verify` (Docker must be running: the tests use their own temporary PostgreSQL)
 
 ## Settings for a deployment
 

@@ -52,14 +52,21 @@ public class EndpointAccess implements SmartInitializingSingleton {
         return of(request).filter(PublicEndpoint.class::isInstance).isPresent();
     }
 
-    /** Stops the application if any endpoint has no access annotation or names an undeclared permission. */
+    /**
+     * Stops the application if any endpoint has no access annotation or names an undeclared permission.
+     * Endpoints of libraries are left out: they cannot carry the annotations, and the security filters deny them by default.
+     */
     @Override
     public void afterSingletonsInstantiated() {
         Set<String> declared = permissionProviders.stream().flatMap(p -> p.permissions().stream())
                 .map(PermissionDeclaration::code).collect(Collectors.toSet());
         handlers.getHandlerMethods().values().stream()
-                .filter(method -> !method.getBeanType().getName().startsWith("org.springframework."))
+                .filter(method -> !isFromLibrary(method.getBeanType().getName()))
                 .forEach(method -> verify(method, declared));
+    }
+
+    private static boolean isFromLibrary(String className) {
+        return className.startsWith("org.springframework.") || className.startsWith("org.springdoc.");
     }
 
     static void verify(HandlerMethod method, Set<String> declaredPermissions) {
