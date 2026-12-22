@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="HRIS (local)" type="Application" factoryName="Application">
     <option name="MAIN_CLASS_NAME" value="com.rdev.hris.HrisApplication" />
-    <module name="hris-app" />
+    <module name="hris-server" />
     <option name="VM_PARAMETERS" value="-Dspring.profiles.active=local" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <method v="2">

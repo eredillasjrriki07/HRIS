@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Stands in for hris-app and identity-api. */
+/** Stands in for hris-server and identity-api. */
 @SpringBootApplication
 class TestApplication {
 

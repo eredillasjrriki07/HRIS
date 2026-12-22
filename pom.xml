@@ -24,7 +24,7 @@
         <module>identity-application</module>
         <module>identity-infrastructure</module>
         <module>identity-api</module>
-        <module>hris-app</module>
+        <module>hris-server</module>
     </modules>
 
     <properties>
