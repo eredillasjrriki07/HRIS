@@ -1,0 +1,30 @@
+# Local development only. Ports are chosen so that they do not clash with other PostgreSQL or Mailpit installations,
+# and are only reachable from this machine.
+name: hris
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: hris
+      POSTGRES_USER: hris_owner
+      POSTGRES_PASSWORD: local-owner
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./dev/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hris_owner -d hris"]
+      interval: 2s
+      retries: 30
+
+  # Catches all e-mails: http://localhost:8026
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1026:1025"
+      - "127.0.0.1:8026:8025"
+
+volumes:
+  postgres-data:
