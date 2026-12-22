@@ -6,7 +6,7 @@ import java.util.Set;
 
 import static com.rdev.hris.identity.domain.role.IdentityPermissions.*;
 
-/** PROPOSED seed matrix: the spec leaves these exact grants open (section 12.2) and they need approval. */
+/** Approved seed matrix (2026-12-22); the spec left these exact grants open in section 12.2. */
 public final class SystemRoleSeeds {
 
     private SystemRoleSeeds() {
